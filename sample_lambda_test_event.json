@@ -1,0 +1,5 @@
+{
+  "bucket": "REPLACE_INPUT_BUCKET_NAME",
+  "key": "samples/tu-archivo.pdf"
+}
+

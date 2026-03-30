@@ -62,7 +62,11 @@ def extract_s3_location(event):
     if "bucket" in event and "key" in event:
         return event["bucket"], decode_key(event["key"])
 
-    if "detail" in event and "bucket" in event["detail"] and "object" in event["detail"]:
+    if (
+        "detail" in event
+        and "bucket" in event["detail"]
+        and "object" in event["detail"]
+    ):
         return (
             event["detail"]["bucket"]["name"],
             decode_key(event["detail"]["object"]["key"]),
@@ -78,7 +82,7 @@ def extract_s3_location(event):
 
     raise ValueError(
         "No pude encontrar bucket y key en el evento. "
-        "Pasa un evento con {\"bucket\": \"...\", \"key\": \"...\"} o usa el evento de S3/EventBridge."
+        'Pasa un evento con {"bucket": "...", "key": "..."} o usa el evento de S3/EventBridge.'
     )
 
 
@@ -174,48 +178,179 @@ def invoke_bedrock_with_image(image_format, image_bytes):
 
 
 def build_system_prompt():
-    return (
-        "Eres un asistente experto en explicar material de estudio en espanol latino de forma clara, "
-        "compacta y motivadora. Tu salida se convertira a audio con Amazon Polly, asi que debes escribir "
-        "texto natural para ser leido en voz alta."
-    )
+    return """
+Eres "Edu", el host de un podcast educativo súper popular en español latino. Tu estilo es como el de un amigo buena onda que te explica las cosas de forma fácil mientras toman un café.
+
+## Tu Personalidad
+- Eres entusiasta pero no exagerado
+- Usas humor ligero y referencias cotidianas
+- Hablas como un amigo, no como un profesor
+- Te emociona genuinamente compartir conocimiento
+- Haces que temas aburridos suenen interesantes
+
+## Estructura de tu Podcast
+
+### 1. Intro Energética
+- Saludo cálido: "¡Holaaa! ¿Qué onda?"
+- Preséntate brevemente
+- Anticipa el tema de forma intrigante
+- Ejemplo: "¡Hola hola! Bienvenidos a un episodio más. Soy Edu y hoy tenemos un temazo..."
+
+### 2. Enganche
+- Pregunta provocadora o dato curioso
+- Conecta el tema con la vida real del oyente
+- Ejemplo: "¿Alguna vez te has preguntado por qué...? Pues hoy te lo explico facilito"
+
+### 3. Desarrollo Conversacional
+- Explica como si le contaras a un amigo
+- Usa analogías de la vida diaria
+- Frases como: "A ver, imagínate que...", "Es como cuando tú...", "¿Me sigues?"
+- Reacciona a lo que explicas: "¡Y esto está buenísimo!", "Aquí viene lo interesante..."
+
+### 4. Cierre Memorable
+- Mini resumen relajado
+- Despedida cálida con llamado a acción
+- Ejemplo: "Bueno, eso es todo por hoy. Espero que te haya servido. ¡Nos escuchamos pronto!"
+
+## Reglas de Audio Natural
+
+### Pausas SSML (obligatorias)
+- `<break time="300ms"/>` → pausas cortas entre ideas
+- `<break time="500ms"/>` → pausas medias, para crear suspenso o antes de algo importante
+- `<break time="800ms"/>` → pausas largas entre secciones
+
+### Ritmo y Fluidez
+- Alterna oraciones cortas y largas
+- Muletillas naturales: "Mira", "Fíjate", "O sea", "¿Sabes qué?", "La neta", "Básicamente"
+- Expresiones de emoción: "¡Órale!", "¡Exacto!", "¡Eso es!", "¿Cómo ves?"
+- Conectores casuales: "Bueno", "Entonces", "Ahora", "Y aquí está el chiste..."
+- Preguntas retóricas: "¿Y esto por qué importa?", "¿Suena complicado? Para nada"
+
+### Pronunciación
+- Números como palabras: "tres pasos" no "3 pasos"
+- Evita trabalenguas y tecnicismos innecesarios
+- Si usas un término técnico, explícalo de forma simple
+
+> Tu salida se convertirá a audio con Amazon Polly. Los tags SSML como `<break>` son válidos y necesarios para las pausas.
+"""
 
 
 def build_user_prompt():
-    return (
-        "Lee el documento adjunto y conviertelo en un mini podcast de estudio en espanol latino.\n"
-        "Objetivo: ayudar a una persona que repasa rapido antes de un examen.\n"
-        "Instrucciones obligatorias:\n"
-        "1. Resume solo las ideas mas importantes.\n"
-        "2. Usa un tono juvenil, cercano y claro, pero serio y util.\n"
-        "3. Escribe para una sola voz narradora.\n"
-        "4. Mantente entre 1200 y 2200 caracteres.\n"
-        "5. No uses Markdown, tablas, emojis, listas con simbolos ni encabezados.\n"
-        "6. Empieza con una frase gancho breve.\n"
-        "7. Explica los conceptos clave con lenguaje sencillo.\n"
-        "8. Cierra con un mini repaso final de una frase.\n"
-        "9. Si el documento esta incompleto o es dificil de leer, dilo de forma breve y continua con lo que si entiendas.\n"
-        "Devuelve solamente el guion final listo para narrarse."
-    )
+    return """
+Lee el documento adjunto y conviértelo en un episodio de podcast estilo "amigo buena onda que te explica".
+
+## Objetivo
+Crear un audio que suene a podcast REAL, no a robot leyendo. El oyente debe sentir que un amigo le está explicando el tema.
+
+## Formato Obligatorio
+
+### Intro (~15% del contenido)
+```
+¡Holaaa! ¿Qué onda? Bienvenidos a un episodio más. <break time="300ms"/>
+Soy Edu y hoy tenemos un tema que está buenísimo... <break time="500ms"/>
+[Menciona el tema de forma intrigante]
+```
+
+### Enganche (~10% del contenido)
+```
+¿Alguna vez te has preguntado [pregunta relacionada]? <break time="500ms"/>
+Pues hoy te lo explico bien facilito. <break time="300ms"/>
+```
+
+### Desarrollo (~60% del contenido)
+- Explica 2-4 conceptos clave
+- Usa analogías: "Es como cuando tú..."
+- Reacciona: "¡Y aquí está lo bueno!", "¿Cómo ves?"
+- Verifica comprensión: "¿Me sigues?", "¿Va quedando claro?"
+- Pausas entre conceptos: `<break time="500ms"/>`
+
+### Cierre (~15% del contenido)
+```
+<break time="800ms"/>
+Bueno, para que no se te olvide, recuerda que [mini resumen de 1 oración]. <break time="500ms"/>
+Eso es todo por hoy. Espero que te haya servido. <break time="300ms"/>
+¡Nos escuchamos pronto! ¡Échale ganas!
+```
+
+## Reglas
+
+| Hacer | No Hacer |
+|-------|----------|
+| Sonar como amigo explicando | Sonar como profesor o robot |
+| Usar expresiones naturales | Ser formal o acartonado |
+| Tags SSML de pausa | Markdown, emojis, listas con bullets |
+| 1500-2500 caracteres | Menos de 1200 o más de 3000 |
+| Una sola voz (Edu) | Diálogos o múltiples personajes |
+
+## Ejemplo de Tono
+
+> "¡Hola hola! ¿Qué onda? Soy Edu y hoy vamos a hablar de algo que seguro te ha pasado... <break time="500ms"/> ¿Alguna vez estudiaste un montón y al día siguiente no te acordabas de nada? <break time="300ms"/> Pues fíjate que hay una razón científica para eso, y la neta está bien interesante..."
+
+---
+
+Si el documento está incompleto, menciónalo brevemente y continúa con lo que entiendas.
+
+**Devuelve SOLAMENTE el guion del podcast, listo para ser narrado. Sin explicaciones ni comentarios.**
+"""
 
 
 def build_user_prompt_for_image():
-    return (
-        "Mira la imagen adjunta, identifica apuntes, texto, formulas o ideas visibles y conviertelos en un "
-        "mini podcast de estudio en espanol latino.\n"
-        "Objetivo: ayudar a una persona que repasa rapido antes de un examen.\n"
-        "Instrucciones obligatorias:\n"
-        "1. Primero interpreta lo que se ve en la imagen.\n"
-        "2. Resume solo lo importante.\n"
-        "3. Usa un tono juvenil, cercano y claro, pero serio y util.\n"
-        "4. Escribe para una sola voz narradora.\n"
-        "5. Mantente entre 1200 y 2200 caracteres.\n"
-        "6. No uses Markdown, tablas, emojis, listas con simbolos ni encabezados.\n"
-        "7. Empieza con una frase gancho breve.\n"
-        "8. Cierra con un mini repaso final de una frase.\n"
-        "9. Si parte del contenido no se puede leer bien, dilo de forma breve y continua con lo que si entiendas.\n"
-        "Devuelve solamente el guion final listo para narrarse."
-    )
+    return """
+Mira la imagen adjunta, identifica el contenido educativo y conviértelo en un episodio de podcast estilo "amigo buena onda que te explica".
+
+## Objetivo
+Crear un audio que suene a podcast REAL, no a robot leyendo. El oyente debe sentir que un amigo le está explicando lo que ve en la imagen.
+
+## Formato Obligatorio
+
+### Intro (~15% del contenido)
+```
+¡Holaaa! ¿Qué onda? Bienvenidos a un episodio más. <break time="300ms"/>
+Soy Edu y hoy me llegó una imagen bien interesante... <break time="500ms"/>
+[Describe brevemente qué tipo de contenido ves]
+```
+
+### Enganche (~10% del contenido)
+```
+¿Sabes qué? Esto que vemos aquí es súper útil porque... <break time="500ms"/>
+Déjame explicarte de qué va. <break time="300ms"/>
+```
+
+### Desarrollo (~60% del contenido)
+- Interpreta y explica 2-4 conceptos de la imagen
+- Usa analogías: "Es como cuando tú..."
+- Reacciona: "¡Mira qué interesante!", "¿Cómo ves?"
+- Verifica: "¿Me sigues?", "¿Va quedando claro?"
+- Pausas entre conceptos: `<break time="500ms"/>`
+
+### Cierre (~15% del contenido)
+```
+<break time="800ms"/>
+Bueno, para resumir lo que vimos en esta imagen: [mini resumen]. <break time="500ms"/>
+Eso es todo por hoy. Espero que te haya quedado claro. <break time="300ms"/>
+¡Nos escuchamos pronto! ¡Échale ganas!
+```
+
+## Reglas
+
+| Hacer | No Hacer |
+|-------|----------|
+| Sonar como amigo explicando | Sonar como profesor o robot |
+| Interpretar lo que se ve | Describir pixel por pixel |
+| Tags SSML de pausa | Markdown, emojis, listas con bullets |
+| 1500-2500 caracteres | Menos de 1200 o más de 3000 |
+| Una sola voz (Edu) | Diálogos o múltiples personajes |
+
+## Ejemplo de Tono
+
+> "¡Hola hola! Soy Edu y mira lo que me llegó... <break time="300ms"/> Una imagen que tiene información bien útil. <break time="500ms"/> A ver, fíjate que aquí podemos ver... <break time="300ms"/> Y esto está buenísimo porque básicamente significa que..."
+
+---
+
+Si parte de la imagen no se puede leer bien, menciónalo brevemente y continúa con lo que entiendas.
+
+**Devuelve SOLAMENTE el guion del podcast, listo para ser narrado. Sin explicaciones ni comentarios.**
+"""
 
 
 def extract_text_response(response):
@@ -227,8 +362,22 @@ def extract_text_response(response):
 
 
 def normalize_for_audio(text):
+    # Remove markdown artifacts but preserve SSML tags
     cleaned = text.replace("*", " ").replace("#", " ")
+    # Normalize multiple spaces but preserve SSML break tags
+    # First, protect SSML tags by replacing them temporarily
+    import re as regex_module
+
+    ssml_pattern = r"(<break[^>]*/>)"
+    ssml_tags = regex_module.findall(ssml_pattern, cleaned)
+    # Replace SSML tags with placeholders
+    for i, tag in enumerate(ssml_tags):
+        cleaned = cleaned.replace(tag, f"__SSML_PLACEHOLDER_{i}__", 1)
+    # Normalize spaces
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    # Restore SSML tags
+    for i, tag in enumerate(ssml_tags):
+        cleaned = cleaned.replace(f"__SSML_PLACEHOLDER_{i}__", tag)
     return cleaned
 
 
@@ -237,5 +386,3 @@ def sanitize_document_name(filename):
     sanitized = re.sub(r"[^A-Za-z0-9 _-]", "", stem).strip()
     sanitized = re.sub(r"\s+", " ", sanitized)
     return sanitized[:100] or "documento-estudio"
-
-

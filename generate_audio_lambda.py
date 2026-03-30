@@ -69,11 +69,15 @@ def lambda_handler(event, context):
 
 
 def synthesize_mp3(text):
+    # Wrap text in SSML speak tags for Polly to interpret SSML tags like <break>
+    ssml_text = f"<speak>{text}</speak>"
+
     response = polly.synthesize_speech(
         Engine=ENGINE,
         LanguageCode=LANGUAGE_CODE,
         OutputFormat="mp3",
-        Text=text,
+        Text=ssml_text,
+        TextType="ssml",
         VoiceId=VOICE_ID,
     )
     return response["AudioStream"].read()
@@ -95,7 +99,9 @@ def fit_script_for_polly(text, max_chars):
         return normalized
 
     shortened = normalized[:max_chars]
-    last_sentence_break = max(shortened.rfind("."), shortened.rfind("!"), shortened.rfind("?"))
+    last_sentence_break = max(
+        shortened.rfind("."), shortened.rfind("!"), shortened.rfind("?")
+    )
     if last_sentence_break > 500:
         shortened = shortened[: last_sentence_break + 1]
 
@@ -107,5 +113,3 @@ def build_base_name(filename):
     stem = re.sub(r"[^a-z0-9-]+", "-", stem)
     stem = re.sub(r"-+", "-", stem).strip("-")
     return stem[:80] or "podcast-demo"
-
-
